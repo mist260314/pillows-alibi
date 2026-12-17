@@ -1,42 +1,55 @@
-// The Pillow's Alibi — make.fun entry program.
+// Pillow's Alibi — courtroom testimony, delivered as entry.txt.
 //
-// Writes the one-line entry to $MAKEFUN_OUTPUT_DIR/entry.txt, defaulting
-// to /output where the grader collects it. The program validates its own
-// output (single line, character and word caps from the brief) before
-// writing, and refuses to emit anything that would break the rules, so
-// repeated runs produce byte-identical output.
+// Even a pillow testifying under oath has to respect the format:
+// one line, at most 180 characters, at most 25 words. This file
+// checks all three before writing anything.
+import { mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 
-import { mkdirSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+// The testimony. Double-quoted because of the apostrophe in
+// "wasn't"; the em dash marks the turn from alibi to accusation.
+const testimony =
+  "I was under his head all night, Your Honor — if anyone slept through the alarm, it wasn't me.";
 
-const ENTRY = "I was under his head all night, Your Honor \u2014 if anyone slept through the alarm, it wasn't me.";
-const MAX_CHARS = 160;
-const MAX_WORDS = 120;
+const MAX_LENGTH = 180;
+const MAX_WORD_COUNT = 25;
 
-function normalize(text: string): string {
-  return text.replace(/\r\n?/g, '\n').replace(/[ \t]+$/g, '').trim();
+function splitWords(sentence: string): string[] {
+  return sentence.trim().split(/\s+/).filter(Boolean);
 }
 
-function countWords(text: string): number {
-  return text.split(/\s+/).filter((w) => w.length > 0).length;
-}
-
-function validate(entry: string): void {
-  if (entry.length === 0) throw new Error('entry is empty');
-  if (entry.includes('\n')) throw new Error('entry must be one line');
-  if (entry.length > MAX_CHARS) {
-    throw new Error(`entry is ${entry.length} chars, over the ${MAX_CHARS} cap`);
+function verifyTestimony(sentence: string): void {
+  if (!sentence.trim()) {
+    throw new Error("the witness has nothing to say (empty entry)");
   }
-  const words = countWords(entry);
-  if (words > MAX_WORDS) {
-    throw new Error(`entry is ${words} words, over the ${MAX_WORDS} cap`);
+  if (/[\r\n]/.test(sentence)) {
+    throw new Error("testimony must be a single line");
+  }
+  if (sentence.length > MAX_LENGTH) {
+    throw new Error(`testimony runs ${sentence.length} chars, over ${MAX_LENGTH}`);
+  }
+  const total = splitWords(sentence).length;
+  if (total > MAX_WORD_COUNT) {
+    throw new Error(`testimony runs ${total} words, over ${MAX_WORD_COUNT}`);
   }
 }
 
-const entry = normalize(ENTRY);
-validate(entry);
+// Normalize the transcript spacing, then confirm the address to
+// the court survived — without "Your Honor" it is not testimony.
+const sworn = testimony.trim().replace(/\s+/g, " ");
+verifyTestimony(sworn);
+if (!sworn.includes("Your Honor")) {
+  throw new Error("testimony must address the court");
+}
 
-const outDir = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
-mkdirSync(outDir, { recursive: true });
-writeFileSync(join(outDir, 'entry.txt'), `${entry}\n`, 'utf8');
-console.log(`wrote entry.txt: ${entry.length}/${MAX_CHARS} chars, ${countWords(entry)}/${MAX_WORDS} words`);
+// The runner decides where entries are collected through
+// MAKEFUN_OUTPUT_DIR; locally that defaults to /output.
+const outputDirectory = process.env.MAKEFUN_OUTPUT_DIR ?? "/output";
+mkdirSync(outputDirectory, { recursive: true });
+
+const entryPath = join(outputDirectory, "entry.txt");
+writeFileSync(entryPath, sworn + "\n", "utf8");
+
+console.log(
+  `testimony recorded: ${sworn.length} chars, ${splitWords(sworn).length} words -> ${entryPath}`,
+);
